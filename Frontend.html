@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>College Course Shop</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background: #f5f7fa;
+    }
+    .card {
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+<div class="container my-5">
+  <h1 class="text-center mb-4">📚 College Courses Shop</h1>
+
+  <!-- Add Course Form -->
+  <div class="card p-4">
+    <h4>Add New Course</h4>
+    <form id="courseForm">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <input type="text" id="courseName" class="form-control" placeholder="Course Name" required />
+        </div>
+        <div class="col-md-4">
+          <input type="text" id="courseInstructor" class="form-control" placeholder="Instructor Name" required />
+        </div>
+        <div class="col-md-2">
+          <input type="number" id="coursePrice" class="form-control" placeholder="Price (₹)" required />
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="submit" class="btn btn-primary">Add Course</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Course List -->
+  <div class="mt-4">
+    <h4>Available Courses</h4>
+    <table class="table table-bordered table-hover" id="courseTable">
+      <thead class="table-dark">
+        <tr>
+          <th>#</th>
+          <th>Course</th>
+          <th>Instructor</th>
+          <th>Price (₹)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="editCourseForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Edit Course</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editCourseId" />
+        <div class="mb-3">
+          <label>Course Name</label>
+          <input type="text" id="editCourseName" class="form-control" required />
+        </div>
+        <div class="mb-3">
+          <label>Instructor Name</label>
+          <input type="text" id="editCourseInstructor" class="form-control" required />
+        </div>
+        <div class="mb-3">
+          <label>Price (₹)</label>
+          <input type="number" id="editCoursePrice" class="form-control" required />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-success">Update Course</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const API_URL = "http://localhost:8080/courses";
+
+  const courseForm = document.getElementById("courseForm");
+  const courseTable = document.querySelector("#courseTable tbody");
+  const editModal = new bootstrap.Modal(document.getElementById("editModal"));
+
+  // Fetch and render all courses
+  async function fetchCourses() {
+    console.log("Fetching");
+    const res = await fetch(API_URL);
+    const data = await res.json();
+    renderCourses(data);
+  }
+
+  // Render course rows
+  function renderCourses(courses) {
+    courseTable.innerHTML = "";
+    courses.forEach((course, index) => {
+      courseTable.innerHTML += `
+        <tr>
+          <td>${index + 1}</td>
+          <td>${course.course_name}</td>
+          <td>${course.instructor.name}</td>
+          <td>${course.course_fees}</td>
+          <td>
+            <button class="btn btn-warning btn-sm me-2" onclick="editCourse(${course.course_id}, '${course.course_name}', '${course.instructor.name}', ${course.course_fees})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteCourse(${course.course_id})">Delete</button>
+          </td>
+        </tr>`;
+    });
+  }
+
+  // Add course
+  courseForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("courseName").value;
+    const instructorVal = document.getElementById("courseInstructor").value;
+    const price = parseFloat(document.getElementById("coursePrice").value);
+    let instructors=await fetch('http:localhost:8080/instructors');
+    instructors=await instructors.json();
+    let courseInstructor;
+    for(let instructor of instructors)
+    {
+      if(instructor.name==instructorVal)
+    {
+      courseInstructor=instructor;
+    }
+    }
+    if(courseInstructor==null)
+    {
+      courseForm.reset();
+      alert("No such instructor found");
+      return;
+    }
+    const payload={course_name:name,instructor:courseInstructor,course_fees:price};
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    console.log(res);
+    if (res.ok) {
+      courseForm.reset();
+      fetchCourses();
+    } else {
+      alert("Failed to add course");
+    }
+  });
+
+  // Edit course button click
+  function editCourse(id, name, instructor, price) {
+    document.getElementById("editCourseId").value = id;
+    document.getElementById("editCourseName").value = name;
+    document.getElementById("editCourseInstructor").value = instructor;
+    document.getElementById("editCoursePrice").value = price;
+    editModal.show();
+  }
+
+  // Update course
+  document.getElementById("editCourseForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const id = document.getElementById("editCourseId").value;
+    const name = document.getElementById("editCourseName").value;
+    const instructorValue = document.getElementById("editCourseInstructor").value;
+    const price = parseFloat(document.getElementById("editCoursePrice").value);
+    let instructors=await fetch('http:localhost:8080/instructors');
+    instructors=await instructors.json();
+    let updatedInstructor;
+    for(let instructor of instructors)
+    {
+      console.log(instructor);
+      if(instructor.name==instructorValue)
+    {
+      updatedInstructor=instructor;
+    }
+    }
+    if(updatedInstructor==null)
+    {
+      editModal.hide();
+      alert(`No instructor found with name ${instructorValue}`);
+      return;
+    }
+    console.log(updatedInstructor);
+    const payload = { course_id: id, course_name:name, instructor:updatedInstructor, course_fees:price };
+    const res = await fetch(`${API_URL}/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) {
+      editModal.hide();
+      fetchCourses();
+    } else {
+      alert("Failed to update course");
+    }
+  });
+
+  // Delete course
+  async function deleteCourse(id) {
+    if (confirm("Are you sure you want to delete this course?")) {
+      const res = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        fetchCourses();
+      } else {
+        alert("Failed to delete course");
+      }
+    }
+  }
+
+  // Initial Load
+  fetchCourses();
+</script>
+</body>
+</html>
